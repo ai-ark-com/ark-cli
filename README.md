@@ -443,6 +443,8 @@ cat body.json | ark company search --body -
 
 ## Rate limits
 
+API access is included on the Builder and Scale plans. Plans without API
+access (Free and Starter) return `403`. Search requests return up to 100 records each.
 How many requests you may send depends on your subscription plan. On a
 credit plan every request uses credits from your balance and there is one
 limit: requests per second. An Unlimited plan uses no credits and adds two
