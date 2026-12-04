@@ -96,6 +96,7 @@ func everyFlag(scope filterScope) []string {
 		"--headcount", "sales,marketing:10-100",
 		"--headcount-growth", "marketing:10..15:SIX",
 		"--exclude-list", sampleUUID,
+		"--list", "8767de8a-b77b-4ae9-98a9-0dbcd457d30c",
 	)
 	if scope == peopleScope {
 		args = append(args,

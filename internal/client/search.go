@@ -232,7 +232,7 @@ type SearchRequest struct {
 // unfiltered search would match everything and bill the caller for nothing
 // useful, so commands refuse to send one.
 func (r *SearchRequest) HasFilters() bool {
-	if len(r.LookalikeDomains) > 0 {
+	if len(r.LookalikeDomains) > 0 || r.Lists.HasInclude() {
 		return true
 	}
 	return !IsEmptyJSON(r.Account) || !IsEmptyJSON(r.Contact) || !IsEmptyJSON(r.Job) || !IsEmptyJSON(r.Company)

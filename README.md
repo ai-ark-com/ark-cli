@@ -430,6 +430,19 @@ ark people search --industry retail --exclude-list <list-id>
 ark lists update <list-id> --values <id>,<id>            # append; --replace overwrites
 ```
 
+### Fetch exactly the records you picked
+
+`--list` does the opposite of `--exclude-list`: a search returns only the
+people (or, in `ark company search`, the companies) that are in at least one
+of the lists. A list id that does not exist or has expired matches nothing.
+Up to 10 lists per search, `--list` and `--exclude-list` together.
+
+```bash
+ark lists create --type people --values <id>,<id>,<id>   # prints the list id
+ark people search --list <list-id>
+ark people search --list <list-id> --exclude-list <contacted-list-id>
+```
+
 ### Use a hand written request body
 
 Anything the API accepts can be sent as is. The same filter and size checks

@@ -173,14 +173,23 @@ func NewKeywords(anyValues, allValues *KeywordValues) *KeywordFilter {
 	return &KeywordFilter{Any: anyValues, All: allValues}
 }
 
-// ListExclude references suppression lists (see SaveList) whose members are
-// removed from the results.
-type ListExclude struct {
-	Exclude []string `json:"exclude"`
+// ListRef references lists (see SaveList). Include keeps only records that
+// are in at least one of its lists; Exclude removes the members of any of
+// its lists. Both may be set.
+type ListRef struct {
+	Include []string `json:"include,omitempty"`
+	Exclude []string `json:"exclude,omitempty"`
 }
 
 // ListsFilter is the top-level "lists" object of a search request.
 type ListsFilter struct {
-	PeopleID  *ListExclude `json:"people_id,omitempty"`
-	CompanyID *ListExclude `json:"company_id,omitempty"`
+	PeopleID  *ListRef `json:"people_id,omitempty"`
+	CompanyID *ListRef `json:"company_id,omitempty"`
+}
+
+// HasInclude reports whether the filter keeps only the members of some
+// lists. That narrows the result set on its own; exclude lists do not.
+func (l *ListsFilter) HasInclude() bool {
+	return l != nil && ((l.PeopleID != nil && len(l.PeopleID.Include) > 0) ||
+		(l.CompanyID != nil && len(l.CompanyID.Include) > 0))
 }

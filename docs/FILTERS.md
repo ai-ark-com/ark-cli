@@ -57,6 +57,7 @@ repeated. The `--all-*` flags are hidden from `--help`.
 | `contact.education.date.present` | `--studying` | boolean |
 | `contact.socialMediaFollower.linkedin.followers` | `--followers 1k-5k` | bands, repeatable |
 | `contact.socialMediaFollower.linkedin.connections` | `--connections 500+` | bands, repeatable |
+| `lists.people_id.include` | `--list` | list UUIDs from `ark lists create`; only their members are returned |
 | `lists.people_id.exclude` | `--exclude-list` | list UUIDs from `ark lists create` |
 
 ## Company filters
@@ -101,6 +102,7 @@ the short names shown in the second column.
 | `account.employee.seniority` | - | `--employee-seniority` | enum (company search only) |
 | `account.employee.departmentAndFunction` | - | `--employee-department` | plain (company search only) |
 | `lookalikeDomains` | - | `--lookalike` | up to 5 domains or LinkedIn company URLs |
+| `lists.company_id.include` | - | `--list` | list UUIDs; only their members are returned |
 | `lists.company_id.exclude` | - | `--exclude-list` | list UUIDs |
 
 ## Job post filters (`ark job-posts search`)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -345,22 +346,25 @@ func TestUsageErrors(t *testing.T) {
 		{"people", "personality", "john-doe"},                                                // not a URL
 		{"lists", "create", "--type", "people", "--values", "bad"},                           // bad id
 		{"catalog", "nope"}, // unknown catalog
-		{"people", "search", "--location", "x", "--radius", "5", "--dry-run"},                   // --radius without --near
-		{"people", "search", "--location", "x", "--keyword-source", "SUMMARY", "--dry-run"},     // source without --keyword
-		{"company", "search", "--lookalike", ",,,,,,", "--dry-run"},                             // no lookalike values
-		{"company", "search", "--funding-date", "2026-02-01..2026-01-01", "--dry-run"},          // inverted date band
-		{"job-posts", "search", "--dry-run"},                                                    // no filters
-		{"job-posts", "search", "--description", "x", "--match", "strict", "--dry-run"},         // strict on post text
-		{"job-posts", "search", "--text", "x", "--match", "strict", "--dry-run"},                // strict on title or text
-		{"job-posts", "search", "--title", "x", "--seniority", "c_suite", "--dry-run"},          // people seniority value
-		{"job-posts", "search", "--title", "x", "--hiring-model", "both", "--dry-run"},          // unknown hiring model
-		{"job-posts", "search", "--title", "x", "--hiring-model", "direct,agency", "--dry-run"}, // two hiring models
-		{"job-posts", "search", "--title", "x", "--posted", "2026-10-01", "--dry-run"},          // date band without ..
-		{"job-posts", "search", "--title", "x", "--salary", "150k-80k", "--dry-run"},            // inverted salary band
-		{"job-posts", "search", "--company-id", "nope", "--dry-run"},                            // bad uuid
-		{"job-posts", "search", "--title", "x", "--employees", "51-200", "--dry-run"},           // company search flag
-		{"job-posts", "search", "--title", "x", "--size", "500", "--dry-run"},                   // size cap
-		{"job-posts", "search", "--body", "-", "--dry-run"},                                     // body without job filters
+		{"people", "search", "--location", "x", "--radius", "5", "--dry-run"},                                             // --radius without --near
+		{"people", "search", "--location", "x", "--keyword-source", "SUMMARY", "--dry-run"},                               // source without --keyword
+		{"company", "search", "--lookalike", ",,,,,,", "--dry-run"},                                                       // no lookalike values
+		{"company", "search", "--funding-date", "2026-02-01..2026-01-01", "--dry-run"},                                    // inverted date band
+		{"job-posts", "search", "--dry-run"},                                                                              // no filters
+		{"job-posts", "search", "--description", "x", "--match", "strict", "--dry-run"},                                   // strict on post text
+		{"job-posts", "search", "--text", "x", "--match", "strict", "--dry-run"},                                          // strict on title or text
+		{"job-posts", "search", "--title", "x", "--seniority", "c_suite", "--dry-run"},                                    // people seniority value
+		{"job-posts", "search", "--title", "x", "--hiring-model", "both", "--dry-run"},                                    // unknown hiring model
+		{"job-posts", "search", "--title", "x", "--hiring-model", "direct,agency", "--dry-run"},                           // two hiring models
+		{"job-posts", "search", "--title", "x", "--posted", "2026-10-01", "--dry-run"},                                    // date band without ..
+		{"job-posts", "search", "--title", "x", "--salary", "150k-80k", "--dry-run"},                                      // inverted salary band
+		{"job-posts", "search", "--company-id", "nope", "--dry-run"},                                                      // bad uuid
+		{"job-posts", "search", "--title", "x", "--employees", "51-200", "--dry-run"},                                     // company search flag
+		{"job-posts", "search", "--title", "x", "--size", "500", "--dry-run"},                                             // size cap
+		{"job-posts", "search", "--body", "-", "--dry-run"},                                                               // body without job filters
+		{"people", "search", "--list", "nope", "--dry-run"},                                                               // bad list uuid
+		{"people", "search", "--exclude-list", "8767de8a-b77b-4ae9-98a9-0dbcd457d30c", "--dry-run"},                       // exclude list alone is no filter
+		{"people", "search", "--list", elevenLists[0], "--exclude-list", strings.Join(elevenLists[1:], ","), "--dry-run"}, // over 10 lists
 	}
 	for _, args := range cases {
 		_, err := run(t, "", args...)
@@ -419,4 +423,37 @@ func equalStrings(v any, want ...string) bool {
 		}
 	}
 	return true
+}
+
+// elevenLists is one list id more than a search may reference.
+var elevenLists = func() []string {
+	ids := make([]string, 11)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("8767de8a-b77b-4ae9-98a9-0dbcd457d3%02d", i)
+	}
+	return ids
+}()
+
+// TestIncludeListsAloneFilterTheSearch: --list keeps only the members of the
+// lists, so it is a filter on its own, as flags and in a --body.
+func TestIncludeListsAloneFilterTheSearch(t *testing.T) {
+	const in, out = "8767de8a-b77b-4ae9-98a9-0dbcd457d30c", "b1829a67-5d6e-4602-9f9d-2e555f28a97d"
+	body := dryRun(t, "people", "search", "--list", in, "--exclude-list", out)
+	if got := at(t, body, "lists.people_id.include"); !equalStrings(got, in) {
+		t.Errorf("people include = %v", got)
+	}
+	if got := at(t, body, "lists.people_id.exclude"); !equalStrings(got, out) {
+		t.Errorf("people exclude = %v", got)
+	}
+	body = dryRun(t, "company", "search", "--list", in)
+	if got := at(t, body, "lists.company_id.include"); !equalStrings(got, in) {
+		t.Errorf("company include = %v", got)
+	}
+	if _, has := at(t, body, "lists.company_id").(map[string]any)["exclude"]; has {
+		t.Error("an unset exclude must be left out of the body")
+	}
+	raw := `{"lists":{"people_id":{"include":["` + in + `"]}},"page":0,"size":10}`
+	if _, err := run(t, raw, "people", "search", "--body", "-", "--dry-run"); err != nil {
+		t.Errorf("--body with only an include list: %v", err)
+	}
 }

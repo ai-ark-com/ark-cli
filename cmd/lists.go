@@ -17,10 +17,12 @@ const maxListValues = 10_000
 func newListsCmd(build BuildInfo) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "lists",
-		Short: "Create suppression lists of people or company ids (free)",
+		Short: "Create lists of people or company ids to include or exclude (free)",
 		Long: `A list holds up to 10,000 person or company ids. Pass its id to a search
-with --exclude-list to leave those out, e.g. people already contacted.
-Lists are free and expire 24 hours after creation.`,
+with --list to return only those records, e.g. a set you picked by hand, or
+with --exclude-list to leave them out, e.g. people already contacted. Up to
+10 lists per search, both flags together. Lists are free and expire 24 hours
+after creation.`,
 	}
 	c.AddCommand(newListsCreateCmd(build), newListsUpdateCmd(build))
 	return c

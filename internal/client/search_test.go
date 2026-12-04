@@ -33,7 +33,7 @@ func TestPeopleRequestJSONShape(t *testing.T) {
 			Industries:   matched(MatchWord, []string{"software development"}, nil),
 			EmployeeSize: Ranges([]Range{{Start: &start, End: &end}}),
 		},
-		Lists: &ListsFilter{PeopleID: &ListExclude{Exclude: []string{"294ce93e-8881-414c-8951-e91b5df7f560"}}},
+		Lists: &ListsFilter{PeopleID: &ListRef{Exclude: []string{"294ce93e-8881-414c-8951-e91b5df7f560"}}},
 		Page:  0,
 		Size:  25,
 	}
@@ -175,6 +175,12 @@ func TestHasFiltersAndCompact(t *testing.T) {
 	}
 	if !(&SearchRequest{Company: &HiringCompanyFilter{Domain: plain([]string{"sap.com"}, nil)}}).HasFilters() {
 		t.Error("request with a hiring company filter should report filters")
+	}
+	if !(&SearchRequest{Lists: &ListsFilter{PeopleID: &ListRef{Include: []string{"8767de8a-b77b-4ae9-98a9-0dbcd457d30c"}}}}).HasFilters() {
+		t.Error("an include list should count as filtered")
+	}
+	if (&SearchRequest{Lists: &ListsFilter{PeopleID: &ListRef{Exclude: []string{"8767de8a-b77b-4ae9-98a9-0dbcd457d30c"}}}}).HasFilters() {
+		t.Error("an exclude list alone should not count as filtered")
 	}
 	if (&SearchRequest{Job: &JobFilter{}, Company: &HiringCompanyFilter{}}).HasFilters() {
 		t.Error("empty job post sections should report no filters")

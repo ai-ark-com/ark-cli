@@ -121,6 +121,7 @@ type searchFlags struct {
 	tenureTotal   string
 
 	lookalike   []string // company scope only
+	includeList []string
 	excludeList []string
 
 	// job post scalars (job scope)
@@ -225,6 +226,7 @@ func (s *searchFlags) register(fs *pflag.FlagSet, scope filterScope) {
 	if scope == companyScope {
 		slice(&s.lookalike, "lookalike", "up to 5 domains or LinkedIn company URLs; returns similar companies")
 	}
+	slice(&s.includeList, "list", "list id(s) created with 'ark lists create'; only their members are returned")
 	slice(&s.excludeList, "exclude-list", "suppression list id(s) created with 'ark lists create'")
 }
 
@@ -485,24 +487,35 @@ func (s *searchFlags) buildContactScalars(req *client.SearchRequest) error {
 	return p.err
 }
 
+// maxSearchLists is the API's cap on distinct list ids per search,
+// --list and --exclude-list together.
+const maxSearchLists = 10
+
 func (s *searchFlags) lists() (*client.ListsFilter, error) {
-	ids := splitCSV(s.excludeList)
-	if len(ids) == 0 {
+	include, exclude := splitCSV(s.includeList), splitCSV(s.excludeList)
+	if len(include) == 0 && len(exclude) == 0 {
 		return nil, nil
 	}
-	if len(ids) > 10 {
-		return nil, usageErrorf("--exclude-list takes at most 10 lists")
-	}
-	for _, id := range ids {
-		if err := client.ValidateID("--exclude-list", id); err != nil {
-			return nil, usageError(err)
+	distinct := map[string]bool{}
+	for _, set := range []struct {
+		flag string
+		ids  []string
+	}{{"--list", include}, {"--exclude-list", exclude}} {
+		for _, id := range set.ids {
+			if err := client.ValidateID(set.flag, id); err != nil {
+				return nil, usageError(err)
+			}
+			distinct[id] = true
 		}
 	}
-	exclude := &client.ListExclude{Exclude: ids}
-	if s.scope == companyScope {
-		return &client.ListsFilter{CompanyID: exclude}, nil
+	if len(distinct) > maxSearchLists {
+		return nil, usageErrorf("--list and --exclude-list take at most %d lists together", maxSearchLists)
 	}
-	return &client.ListsFilter{PeopleID: exclude}, nil
+	ref := &client.ListRef{Include: include, Exclude: exclude}
+	if s.scope == companyScope {
+		return &client.ListsFilter{CompanyID: ref}, nil
+	}
+	return &client.ListsFilter{PeopleID: ref}, nil
 }
 
 // rawPlan loads --body and overlays page and size when those flags were set
@@ -547,6 +560,10 @@ func validateRawBody(body map[string]json.RawMessage, filterKeys []string, maxSi
 		if raw, ok := body[key]; ok && !client.IsEmptyJSON(raw) {
 			filtered = true
 		}
+	}
+	if raw, ok := body["lists"]; ok && !filtered {
+		var lists client.ListsFilter
+		filtered = json.Unmarshal(raw, &lists) == nil && lists.HasInclude()
 	}
 	if !filtered {
 		return errNoFilters
